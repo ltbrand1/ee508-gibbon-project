@@ -14,12 +14,19 @@ Outputs in DIR_REPORTS:
   4_scenario_outcomes.csv, 4_budget_sensitivity.csv,
   4_cost_per_ha_avoided_map.png, 4_supply_curve.png, 4_selected_units.png
 """
+import sys
+
 import geopandas as gpd
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from config import DIR_INTERIM, DIR_REPORTS
+from config import DIR_INTERIM, DIR_PROJ, DIR_REPORTS
+
+# Run with --natural to count only natural forest (Natural Forests of the World 2020)
+NATURAL = '--natural' in sys.argv
+SUFFIX = '_natural' if NATURAL else ''
+PATH_NATFRAC = DIR_PROJ / 'natural_forest_frac_001deg.tif'
 
 HORIZON = 30          # years (2026-2055)
 ALPHA = 1.0           # weight on threatened mammal richness (weighted objective)
@@ -32,6 +39,22 @@ cells = pd.read_parquet(DIR_INTERIM / 'cells.parquet')
 districts = gpd.read_file(DIR_INTERIM / 'study_area.gpkg', layer='districts')
 thailand = districts.dissolve()
 
+past = cells['loss_1425_ha']
+f_all = cells['forest2025_ha']  # all tree cover >= 30% (Hansen)
+hist_pct = np.where(f_all + past > 0, past / (f_all + past).clip(lower=1e-9) * 100, 0)
+
+if NATURAL:
+    from rasterio import open as r_open
+    with r_open(PATH_NATFRAC) as src:
+        vals = np.array([v[0] for v in src.sample(zip(cells['lon'], cells['lat']))], float)
+    cells['nat_frac'] = np.nan_to_num(np.clip(vals, 0, 1))
+    # natural forest ha = natural share of the cell, but never more than Hansen forest
+    cells['forest2025_ha'] = np.minimum(cells['nat_frac'] * cells['cell_ha'], f_all)
+    share = cells['forest2025_ha'].sum() / f_all.sum()
+    print(f'Natural forest = {share:.0%} of Hansen tree cover in the range')
+    print((cells.groupby('subspecies')['forest2025_ha'].sum()
+           / f_all.groupby(cells['subspecies']).sum()).round(2).rename('natural share'))
+
 # ---------------------------------------------------------------------------
 # 1. Cell-level benefits
 # ---------------------------------------------------------------------------
@@ -42,8 +65,6 @@ m = cells['thr_richness']
 cells['m_norm'] = (m - m.min()) / (m.max() - m.min())
 cells['wha_loss_T'] = cells['ha_loss_T'] * (1 + ALPHA * cells['m_norm'])
 # historical-rate benefit (what you'd assume without a predictive model)
-past = cells['loss_1425_ha']
-hist_pct = np.where(f + past > 0, past / (f + past).clip(lower=1e-9) * 100, 0)
 cells['ha_loss_T_hist'] = f * np.clip(hist_pct * scale, 0, 100) / 100
 cells['cost'] = f * cells['gdppc_2022']
 
@@ -67,7 +88,7 @@ units['cost_per_ha_avoided'] = units['cost'] / units['ha_avoided']
 units['cost_per_wha_avoided'] = units['cost'] / units['wha_avoided']
 units['cost_per_ha_avoided_hist'] = units['cost'] / units['ha_avoided_hist']
 units.index.name = 'unit_id'
-units.to_csv(DIR_REPORTS / '4_planning_units.csv')
+units.to_csv(DIR_REPORTS / f'4_planning_units{SUFFIX}.csv')
 
 TOTAL_COST = units['cost'].sum()
 print(f'{len(units)} planning units; forest {units["forest_ha"].sum():,.0f} ha; '
@@ -148,7 +169,7 @@ def run_scenarios(budget):
 BUDGET = BUDGET_SHARE * TOTAL_COST
 sel, labels, table = run_scenarios(BUDGET)
 table['pct_of_S1'] = table['ha_loss_avoided'] / table.loc[0, 'ha_loss_avoided'] * 100
-table.to_csv(DIR_REPORTS / '4_scenario_outcomes.csv', index=False)
+table.to_csv(DIR_REPORTS / f'4_scenario_outcomes{SUFFIX}.csv', index=False)
 pd.set_option('display.width', 220)
 print(f'\nBudget = {BUDGET_SHARE:.0%} of total cost')
 print(table[['scenario', 'n_units', 'forest_ha_protected', 'ha_loss_avoided',
@@ -162,7 +183,7 @@ for share in [0.05, 0.10, 0.20, 0.30]:
     t['pct_of_S1'] = t['ha_loss_avoided'] / t.loc[0, 'ha_loss_avoided'] * 100
     sens.append(t)
 sens = pd.concat(sens)
-sens.to_csv(DIR_REPORTS / '4_budget_sensitivity.csv', index=False)
+sens.to_csv(DIR_REPORTS / f'4_budget_sensitivity{SUFFIX}.csv', index=False)
 print('\nha avoided as % of S1, by budget share:')
 print(sens.pivot(index='scenario', columns='budget_share', values='pct_of_S1').round(0))
 
@@ -192,7 +213,7 @@ cb = fig.colorbar(sc, ax=ax, shrink=0.6, ticks=range(10))
 cb.ax.set_yticklabels([f'{edges[i]:,.0f}-{edges[i + 1]:,.0f}' for i in range(10)], fontsize=7)
 cb.set_label('Cost index per ha of habitat loss avoided (deciles)')
 ax.set_title('Cost per hectare of gibbon habitat loss avoided')
-fig.savefig(DIR_REPORTS / '4_cost_per_ha_avoided_map.png', dpi=200, bbox_inches='tight')
+fig.savefig(DIR_REPORTS / f'4_cost_per_ha_avoided_map{SUFFIX}.png', dpi=200, bbox_inches='tight')
 
 # Supply curve + efficiency frontier with scenario points
 s = units.sort_values('cost_per_ha_avoided')
@@ -219,7 +240,7 @@ ax.set_ylabel('Habitat loss avoided (thousand ha)')
 ax.set_title(f'Scenario outcomes at a {BUDGET_SHARE:.0%} budget')
 ax.legend(fontsize=7, loc='lower right')
 fig.tight_layout()
-fig.savefig(DIR_REPORTS / '4_supply_curve.png', dpi=200, bbox_inches='tight')
+fig.savefig(DIR_REPORTS / f'4_supply_curve{SUFFIX}.png', dpi=200, bbox_inches='tight')
 
 # Selected units for the four core scenarios
 fig, axes = plt.subplots(1, 4, figsize=(16, 7))
@@ -235,5 +256,5 @@ for ax, k in zip(axes, [1, 2, 3, 4]):
     ax.set_title(f'{labels[k]}\n{r["ha_loss_avoided"]:,.0f} ha avoided', fontsize=9)
 handles = [plt.Line2D([], [], marker='o', ls='', color=c, label=s) for s, c in colors.items()]
 fig.legend(handles=handles, loc='lower center', ncol=3, title='Subspecies range')
-fig.savefig(DIR_REPORTS / '4_selected_units.png', dpi=200, bbox_inches='tight')
+fig.savefig(DIR_REPORTS / f'4_selected_units{SUFFIX}.png', dpi=200, bbox_inches='tight')
 print('Done.')
