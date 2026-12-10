@@ -41,7 +41,7 @@ Expected in `~/EE508/data/external/project/` (see `config.py`):
 
 1. **Get the data** into `~/EE508/data/external/project/`:
    - IUCN range map (*Hylobates lar*) and mammal richness rasters: IUCN Red List ([species range data](https://www.iucnredlist.org/resources/scientific-papers/data-repository) and [other spatial downloads](https://www.iucnredlist.org/resources/spatial-data/other-spatial-downloads); free account required).
-   - Hansen tiles (into `hansen/`):
+   - Hansen tiles (into `hansen/`), from the [Global Forest Change 2000–2025 download page](https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13/download.html) ([interactive viewer](https://glad.earthengine.app/view/global-forest-change)):
      ```bash
      BASE=https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13
      for t in 30N_090E 30N_100E 20N_090E 20N_100E 10N_090E 10N_100E; do
@@ -58,7 +58,7 @@ Expected in `~/EE508/data/external/project/` (see `config.py`):
    python scripts/02_hansen_grid.py          # ~1 min
    python scripts/03_forest_loss_model.py    # ~1-2 min
    ```
-3. **Natural-forest share (Google Earth Engine):** paste `scripts/gee_natural_forest_export.js` into the [Earth Engine Code Editor](https://code.earthengine.google.com) (noncommercial registration), click Run, and run the export task (~6 min). Download `natural_forest_pct_0001deg.tif` from the `EE508` folder in Google Drive into the data folder.
+3. **Natural-forest share (Google Earth Engine):** the dataset is [Natural Forests of the World 2020](https://developers.google.com/earth-engine/datasets/catalog/projects_nature-trace_assets_forest_typology_natural_forest_2020_v1_0_collection) (Neumann et al. 2025, [doi:10.1038/s41597-025-06097-z](https://doi.org/10.1038/s41597-025-06097-z)). Paste `scripts/gee_natural_forest_export.js` into the [Earth Engine Code Editor](https://code.earthengine.google.com) (noncommercial registration), click Run, and run the export task (~6 min). Download `natural_forest_pct_0001deg.tif` from the `EE508` folder in Google Drive into the data folder.
 4. **Finish:**
    ```bash
    python scripts/03b_natural_forest_grid.py
