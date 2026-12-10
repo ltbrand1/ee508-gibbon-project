@@ -32,7 +32,9 @@ Python with the `ee508` conda environment (geopandas, rasterio, scikit-learn, sc
 
 Expected in `~/EE508/data/external/project/` (see `config.py`):
 
-- IUCN Red List range map for *Hylobates lar* (GeoPackage), and IUCN mammal / threatened mammal species richness 2025 (GeoTIFF)
+- IUCN Red List range map for *Hylobates lar* (`T10548A17967253.gpkg`, assessment 17967253)
+- IUCN Threatened Mammal Species Richness 2025 (`Mammals_THR_SR_2025.tif`): number of threatened mammal species per pixel; used as the co-benefit weight (scenario S5) and as a model predictor
+- IUCN Mammal Species Richness 2025 (`Mammals_SR_2025.tif`): downloaded and listed in `config.py` but not used in the analysis
 - Hansen et al. (2013) Global Forest Change v1.13: `treecover2000` and `lossyear` tiles 30N_090E, 30N_100E, 20N_090E, 20N_100E, 10N_090E, 10N_100E (in `hansen/`)
 - Kummu et al. (2025) GDP per capita, admin-2 polygons (`polyg_adm2_gdp_perCapita_1990_2022.gpkg`, Zenodo)
 - Natural Forests of the World 2020 (Neumann et al. 2025), exported via `gee_natural_forest_export.js`
@@ -40,7 +42,7 @@ Expected in `~/EE508/data/external/project/` (see `config.py`):
 ## How to reproduce
 
 1. **Get the data** into `~/EE508/data/external/project/`:
-   - IUCN range map (*Hylobates lar*) and mammal richness rasters: IUCN Red List ([species range data](https://www.iucnredlist.org/resources/scientific-papers/data-repository) and [other spatial downloads](https://www.iucnredlist.org/resources/spatial-data/other-spatial-downloads); free account required).
+   - IUCN range map (*Hylobates lar*) and the Mammal / Threatened Mammal Species Richness 2025 rasters: IUCN Red List ([species range data](https://www.iucnredlist.org/resources/scientific-papers/data-repository) and [other spatial downloads](https://www.iucnredlist.org/resources/spatial-data/other-spatial-downloads); free account required).
    - Hansen tiles (into `hansen/`), from the [Global Forest Change 2000–2025 download page](https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13/download.html) ([interactive viewer](https://glad.earthengine.app/view/global-forest-change)):
      ```bash
      BASE=https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13
